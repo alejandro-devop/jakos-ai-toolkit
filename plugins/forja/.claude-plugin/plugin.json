@@ -1,5 +1,5 @@
 {
   "name": "forja",
-  "version": "0.2.0",
-  "description": "A chain of four agents for building features: one turns the request into testable criteria and slices, another finds out what already exists before inventing, another builds slice by slice, and a fourth reviews against the original criteria and hunts for what broke next door. Nobody reviews their own work."
+  "version": "0.3.0",
+  "description": "A chain of four agents for building features: one turns the request into testable criteria and slices, another finds out what already exists before inventing, another builds slice by slice, and a fourth reviews against the original criteria and hunts for what broke next door. The builder passes the reviewer's own questions before delivering, returns are capped at two rounds, and a coordinator skill and a saved workflow say how many agents run. Nobody reviews their own work."
 }
