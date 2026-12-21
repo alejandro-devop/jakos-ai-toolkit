@@ -1,5 +1,5 @@
 {
   "name": "cazabugs",
-  "version": "0.2.0",
-  "description": "A chain of four agents for bugs: one records and prioritizes them, another reproduces and explains them, another fixes them, and a fourth tries to knock the fix down before calling it good. None of them trusts the previous one."
+  "version": "0.3.0",
+  "description": "A chain of four agents for bugs: one records, prioritizes and sizes them, another reproduces and explains them, another fixes them and proves the fix along its neighbors, and a fourth tries to knock it down before calling it good. Trivial bugs take a two-agent lane; /cazabugs:cazar coordinates."
 }

@@ -69,7 +69,7 @@ fi
 # The ones that already have a dossier. It comes from the front-matter, not
 # from a separate list: a separate list drifts out of sync, the front-matter
 # cannot.
-REGISTERED="$(grep -hoE '^github_issue: *[0-9]+' docs/bugs/*.md 2>/dev/null |
+REGISTERED="$(grep -hoE '^github_issue: *[0-9]+' docs/bugs/BUG-*.md 2>/dev/null |
   grep -oE '[0-9]+' | sort -un | paste -sd, -)"
 
 GH_TOKEN_PROBE="$(gh auth token 2>/dev/null)" \

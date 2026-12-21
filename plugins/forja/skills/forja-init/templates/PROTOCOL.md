@@ -1,286 +1,141 @@
+<!-- forja-protocol: 0.3.0 -->
 # Feature protocol
 
-Four agents pass a feature from hand to hand. This document is the only thing
-they share: where a feature lives, how it gets cut, what states it can be in
-and what each one writes. If anything here changes, it changes for all four.
+Reference for the chain `feature-analyst` → `feature-architect` →
+`feature-builder` → `feature-reviewer`. **Agents don't read this at
+start-up**: each one carries its own rules, and its agent file wins over an
+older copy of this one. Open it the first time, or in doubt.
 
-The agents: `feature-analyst` → `feature-architect` → `feature-builder` →
-`feature-reviewer`.
-
-**Two of the four don't always run.** The architect is skipped when the
-feature hangs off something that already exists; the reviewer, never — but it
-reviews per slice, not per feature. The exact rule is below.
+Rules that belong to this repository go in `ENVIRONMENT.md`, never here:
+`/forja-init` replaces this file when the plugin updates.
 
 ## Where a feature lives
 
-- `docs/features/BOARD.md` — the index. One row per feature, with its state
-  and which slice it's on. Not the content.
-- `docs/features/FEAT-NNN-<slug>.md` — the dossier. Four sections, filled in
-  order. Nobody deletes what someone else wrote: you append below.
+Everything under `docs/features/`:
 
-`NNN` is sequential, three digits. To know which is next, list the existing
-files and take the highest + 1 **right before writing** — there can be several
-sessions on the same working tree. If the file already exists, take the next
-number.
+| File | What it is | Cap |
+|---|---|---|
+| `BOARD.md` | The index: one row per feature. | 200 chars per row |
+| `FEAT-NNN-<slug>.md` | The dossier: front-matter, 1 (request and criteria), 2 (plan), `## Slices` table. | ~15 KB |
+| `FEAT-NNN/slice-N.md` | Builder and reviewer entries for that slice, one per round. | builder 3 KB; reviewer 2 KB accepting, 3 KB returning |
+| `FEAT-NNN/evidence/` | Long literal outputs. Nobody reads it by default. | — |
+| `TEMPLATE.md` | The dossier template. Only the analyst reads it. | — |
+| `LESSONS.md` | One line per failure class this repository already paid for. | 3 KB |
+| `ENVIRONMENT.md` | How this project runs and gets verified. Here or in `docs/bugs/`: only one. | 8 KB core |
 
-Same reason: `BOARD.md` gets re-read **right before** editing it, never
-rewritten whole from a stale copy in memory, and you touch only your own row.
+`NNN` is the highest existing + 1, listed right before writing.
 
-## The question that cuts the work
+**Dossiers from before 0.3.0** keep sections 1–4 in a single file. They are
+not migrated: agents keep appending to sections 3 and 4 there, under the same
+caps and rules, and use the slice table of section 2 (section 1 if no
+architect ran).
 
-In bugs the question is *can the person finish what they came to do?*, and it
-keeps priorities from inflating. Here the question is different, and it keeps
-the scope from inflating:
+## The two cuts
 
-> **What is the smallest thing that's already useful to someone?**
+**What is the smallest thing that's already useful to someone?** That's slice
+1. A slice is vertical — it works end to end and someone can use it — closes
+at most 6 criteria and touches only the files its plan lists. Eight slices
+is two features.
 
-That's the first slice. The rest are the next ones, or they're nothing.
-
-A slice is **vertical**: it works end to end and someone can use it. "The data
-model" is not a slice; "you can create an appointment and see it in the list,
-without editing or canceling it" is. If a slice can't be tested on its own,
-it's cut wrong.
-
-Three or four slices per feature is healthy. If you get eight, the feature is
-two features and that has to be said.
-
-## Does the architect come in?
-
-One question, not a size estimate:
-
-> **Does this introduce a new concept, or hang off one that already exists?**
-
-- **Hangs off** — one more field on a form that exists, a column on a table
-  that exists, a filter on a listing that exists. The analyst notes where it
-  hangs and the chain goes **analyst → builder → reviewer**.
-- **Introduces** — a new entity, a screen with no sibling, something touching
-  layers that don't talk to each other today. The architect comes in.
-
-When in doubt, they come in. Erring toward the architect costs a few turns;
-erring the other way costs building for the second time something that was
-already there, and that isn't discovered until months later.
-
-The `architect:` field in the front-matter takes `yes` or `no` **with its
-reason in one line**. Without the reason it doesn't count: it's the decision
-that costs the most when taken on inertia.
+**Does this introduce a new concept, or hang off one that already exists?**
+What hangs off skips the architect: analyst → builder → reviewer. `architect:`
+takes `yes` or `no` with its reason in one line. When in doubt, `yes`.
 
 ## States
 
-```
-requested ──▶ specified ──▶ planned ──▶ building ──▶ delivered
-                │   │                      │    ▲
-                │   └────(no architect)────┘    │
-                │                           in-review
-                │                               │
-                │                           returned (the reviewer doesn't accept it)
-                └──▶ blocked ──▶ discarded
-```
+Of the **feature** — `status:` in the front-matter, and its row in `BOARD.md`:
 
-| State | Who sets it | What it means |
+| State | Set by | Means |
 |---|---|---|
-| `requested` | user | It's been told; nobody has sorted it yet. |
-| `specified` | analyst | Problem, scope, criteria and slices written. The user's decisions resolved or flagged. |
-| `blocked` | analyst | A decision that isn't the agent's is missing. Nobody moves until it's answered. |
-| `planned` | architect | Slices with concrete paths and the reference implementation identified. |
-| `building` | builder | Working a slice. |
-| `in-review` | builder | Slice finished and verified by whoever built it. **Uncommitted.** |
-| `returned` | reviewer | The slice didn't pass. Back to the builder with the reason. |
-| `delivered` | reviewer | Every slice reviewed and accepted. |
-| `discarded` | user | Not happening. The why gets written down. |
+| `requested` | user | Told; nobody has sorted it yet. |
+| `specified` | analyst; coordinator after the user's answer | Section 1 written. No user decision open. |
+| `blocked` | analyst, architect, builder or reviewer (`needs-decision`) | A user's decision is missing; the question and its options are in the dossier. Nobody builds. |
+| `planned` | architect | Section 2 written: paths, reference, per-slice blocks. |
+| `building` | builder | Some slice is being worked. After `blocked`, the coordinator sets back the state it had. |
+| `delivered` | reviewer | Every slice `accepted`. |
+| `discarded` | user | Not happening; the why is written down. |
 
-The front-matter state is the **feature's**. Each slice's state lives in the
-table in section 2 (or section 1, if there was no architect). A feature in
-`building` can have two slices accepted and one halfway: you read that in the
-table, not in the front-matter.
+Of each **slice** — the `## Slices` table, with its round and whether it's
+committed:
 
-The builder **does not commit**: it leaves the change in the working tree so
-the reviewer can try it as-is, and the commit is the user's call.
-
-## Turn budget
-
-An agent pays its whole context on every turn. The spend isn't in what it
-thinks, it's in how many times it stops to look something up. And what spirals
-isn't the agent that doesn't know: it's the one that **insists**.
-
-| Agent | Turns | At the cap |
+| State | Set by | Means |
 |---|---|---|
-| analyst | ~12 | Write what you have and set `blocked` with the questions. |
-| architect | ~30 | Write the plan as far as you got and say what you didn't find. |
-| builder | ~45 per slice | Stop, leave the tree in a coherent state and report what's missing. |
-| reviewer | ~25 | Report what you reviewed and what went unreviewed. **Never accept a slice you didn't finish looking at.** |
+| `pending` | analyst, architect | Not started. |
+| `building` | builder | In progress, or stopped at a checkpoint. |
+| `in-review` | builder | The delivery gate passed: every criterion of the slice has evidence. Uncommitted. |
+| `returned` | reviewer | Didn't pass. Back to the builder with every blocker listed. |
+| `accepted` | reviewer | Passed, and committed on the work branch. |
 
-These aren't hard limits and nobody is counting them: they're the signal that
-something that should be written down isn't. **An agent that stops and asks
-costs a fraction of one that keeps going with confidence** — and along the way
-it leaves the hole in `ENVIRONMENT.md` visible, which otherwise gets paid in
-silence every time.
+## Outcomes and verdicts
 
-If you're missing a tool to do this right, stop and say so in your report. You
-won't be able to ask for it halfway through, and an improvised workaround
-delivers a weak check without anyone noticing.
+The builder ends with `in-review`, `incomplete` (checkpoint: a fresh builder
+continues from its entry), `needs-decision` or `not-reviewable`.
 
-## Dossier template
+The reviewer ends with `accepted`, `returned` (substantive defect),
+`returned-minor` (closed list of findings, each with `file:line` and its
+test), `needs-decision` (a user's decision is missing: the feature goes
+`blocked`) or `not-reviewable` (the environment prevents checking).
+**Neither is a return**: no round of building fixes them. Once the user
+answers or the environment is up, the same round resumes.
 
-```markdown
----
-id: FEAT-000
-title: <one line, in user language, not code language>
-status: requested
-architect: yes | no    # with its reason in section 1
-area: <area>           # whatever this project uses; ENVIRONMENT.md lists them
-requested: YYYY-MM-DD
-updated: YYYY-MM-DD
----
+## Returns
 
-# FEAT-000 — <title>
+- The reviewer runs the full gate first, looks for the same defect in the
+  sibling paths, and lists **every** blocker in that round, each with its
+  class and a probe that reproduces it. A new class adds a line to
+  `LESSONS.md`.
+- The builder reads only that review entry and its own, fixes the whole
+  class, writes the reproducing test first, runs the gate, touches nothing
+  else, and adds a `Round N` entry.
+- The second review covers the defect, its siblings and the delta — after
+  `returned-minor`, only the fix's diff, its test and the gate.
+- **Two rounds at most.** A second return of the same slice stops the chain
+  and goes to the user: rethink it or split it.
 
-## 1. The request — feature-analyst
+## Commits
 
-**Summary for whoever's next:** (2 lines: what's being built and what the
-first slice is. It's the only thing read by anyone not working on this
-section.)
+The builder never commits. The reviewer commits each slice when it accepts
+it — that slice's files, its dossier files and `BOARD.md`, by explicit path,
+as `FEAT-NNN sN: <what it does>`, on the work branch; never on
+`main`/`master`, never a push. It writes first and commits last, so the tree
+ends clean: the hash goes in its report, not in the table. Merging and
+pushing are the user's.
 
-**What problem it solves:** (the problem, not the solution)
-**Who it's for:** (who will use it and when)
-**User's words:** (verbatim quote; don't reinterpret it)
+## Reading and writing
 
-**Out of scope:** (what someone could assume is included and is NOT. This
-list is worth more than the one inside.)
+An agent pays its whole context on every call.
 
-**Acceptance criteria:** (checkable. "Looks good" is not a criterion; "saving
-without a title, the form doesn't submit and flags the field" is.)
-- [ ] …
+- Never read a dossier, `BOARD.md` or a long `ENVIRONMENT.md` whole. Locate
+  with `grep -n '^## \|^### '` and read by range; start-up reads go in one
+  message, in parallel.
+- `BOARD.md`: `grep -n 'FEAT-NNN'`, read that line, edit that line. History
+  goes in the dossier. Delivered rows may move to `BOARD-archive.md`.
+- Edit with `Edit`, not with heredocs through Bash.
+- Test output filtered (`| tail -n 40`, failures only). In an entry, only the
+  command's final line; the rest goes to `evidence/`.
+- The full gate runs at most twice per run; everything else is a directed
+  check. The same check failing twice in a row: stop and report.
+- If the project has a graph (`graphify-out/`), relational questions — who
+  else uses this, are these two connected — are one query, not many greps.
 
-**Slices:** (vertical, each usable on its own)
-| # | What it does | State |
-|---|---|---|
-| 1 | … | pending |
+## Orchestration
 
-**Architect? yes/no** because …
-(if `no`: which existing thing it hangs off, with its path)
+The full rule is the `forja-run` skill. In short: one agent per link; slices
+in series, and slice N+1 doesn't start without a verdict on N; one builder
+per working tree; one reviewer per slice, with up to 3 extra lenses only when
+the slice touches money, data with retries or concurrency, authentication or
+secrets, or migrations. Parallelism only between features, each in its own
+worktree, three at most.
 
-**Decisions that aren't mine:** (each with options and consequences, or
-"resolved: <what the user said>")
+## Always
 
-## 2. The plan — feature-architect
-
-**Summary for the builder:** (3 lines: what the reference implementation is,
-where the new code goes, and what NOT to create because it already exists.)
-
-**What already exists:** (whatever does this, or half of this, with
-`file:line`. If nothing exists, say so explicitly — that's information.)
-**Reference implementation:** (the module to imitate, and why that one)
-**Where the new code goes:** (concrete paths, file by file)
-**What NOT to create:** (what looks similar but is already solved)
-**Where it does NOT go:** (what was ruled out, so nobody reconsiders it)
-
-**Slices, with paths:**
-| # | What it does | Files | Criteria it closes | State |
-|---|---|---|---|---|
-| 1 | … | … | … | pending |
-
-## 3. Construction — feature-builder
-
-*(one entry per slice, appended below)*
-
-### Slice N
-
-**Summary for the reviewer:** (3 lines: what was built, where, and what it
-most likely broke.)
-
-**What was built:** (paths and what was done in each one)
-**Why this way:** (and which alternative was ruled out)
-**Verification:** (commands and literal outputs)
-**Criteria it closes:** (which ones from section 1, one by one, with evidence)
-**Risks:** (what this could have broken)
-**Tree state:** (uncommitted)
-
-## 4. Review — feature-reviewer
-
-*(one entry per slice)*
-
-### Slice N
-
-**Criteria, one by one:** (against section 1, not against the builder's
-summary)
-**What broke nearby:** (how you looked, not just the result)
-**States left unbuilt:** (empty, loading, error, no permissions, long text,
-mobile — which apply and which are missing)
-**Does it duplicate something that existed?** (against section 2)
-**Verdict:** accepted | returned — because …
-**For the user:** (what can be done now that couldn't before, in two
-paragraphs, and the steps to try it by hand)
-```
-
-## How not to overspend
-
-An agent pays **its whole context on every turn**: every tool call re-reads
-the entire conversation.
-
-- **Read only your part of the dossier.** Each section opens with a summary
-  precisely for this. The architect reads section 1 whole. The builder, the
-  summary of 1, the criteria, and section 2 whole. The reviewer, the criteria
-  from 1 — whole and literal, those don't get summarized — plus the section 3
-  entry for its slice. The rest is there if needed: you go get it when you
-  need it, not just in case.
-- **The architect delivers paths, not prose.** A plan that says "follow the
-  pattern of the other sections" forces the builder to repeat the whole
-  exploration and throws away what the previous step cost. A plan that says
-  "copy these three files" has it started by turn two. That's the difference
-  between the architect saving and the architect being overhead.
-- **If the project has a graph (`graphify-out/`), relational questions get
-  queried, not searched.** "What's around this?", "are these two things
-  already connected?", "who else uses this?" are one call to `query` / `path`
-  / `explain`, and by hand they're many rounds of grep reading whole files.
-  Location questions — "where is such-and-such file?" — are still a grep: the
-  graph adds nothing there. `ENVIRONMENT.md` says whether there's a graph.
-- **A probe that measures six things costs the same as one that measures
-  one.** Batch. Before launching a measurement, ask yourself what else you'll
-  want to know when you see the result, and measure it now.
-- **Read files by ranges** when you know which line you're after, and cap
-  what you dump from the browser (`max_chars`). A full dump stays in your
-  context until the end.
-- **Don't redo work that's already written.** If the architect left the
-  reference located, the builder doesn't look for it again. The independent
-  review IS on purpose, and that one doesn't get touched.
-
-## How to verify
-
-Applies to the architect, the builder and the reviewer.
-
-**First, always: this project's `ENVIRONMENT.md`.** Look for it at
-`docs/features/ENVIRONMENT.md` and, if it's not there, at
-`docs/bugs/ENVIRONMENT.md` — it's the same map and the bugs chain may have
-left it there. **Whichever one you find, don't modify it**: it may be in use
-by other agents.
-
-That's where what can't be deduced by reading code lives: what addresses the
-project runs on, what the user brings up, how to get real data, what checks
-exist (types, linter, tests) and this repository's own gotchas. If it defines
-a probe, run it: it gives you all of that in one turn.
-
-If it exists in neither place, **stop and ask for `/forja-init` to be run**.
-Without it, hours go into trying made-up addresses.
-
-**You don't start or stop services.** The user mounts the environment. If
-something is down: say so, and continue with what doesn't depend on it.
-
-And these hold in any project:
-
-- **The browser window may be hidden.** Then there are no screenshots, real
-  clicks and keystrokes don't land, and CSS transitions don't advance. You
-  measure the DOM; to read a transition's final state,
-  `document.getAnimations().forEach(a => a.finish())` does it.
-- **Scroll events don't fire without frames.** With the window hidden,
-  `window.scrollTo(...)` moves the page but notifies nobody: pair it with
-  `window.dispatchEvent(new Event('scroll'))`.
-- **What only happens on a real device** doesn't get faked: you reason over
-  the code, leave the test criterion written down, and ask the user for the
-  final confirmation.
-- **What's behind a login stays closed.** No entering credentials, ever.
-  Whatever can only be seen in there is delivered as manual test steps.
-- **Never `git stash`, `git checkout --` or anything that reverts the tree.**
-  Other sessions may be working on the same files.
-- **What gets served is not what was written.** Compilers and bundlers
-  transform. Check the real output, not the source.
-- **Commands with explicit paths.** No `git add .`, no broad `pkill`.
+- **You don't start or stop services.** If something is down, say so.
+- **`ENVIRONMENT.md` isn't modified by agents.** If it's missing in both
+  places, stop and ask for `/forja-init`.
+- **Never `git stash`, `git checkout --` or anything that reverts the tree**;
+  no `git add .`, no broad `pkill`. Other sessions may share the tree.
+- **What's behind a login stays closed.** No credentials, ever: it's
+  delivered as manual test steps. Same for what only happens on a real
+  device.
+- If you're missing a tool to do this right, stop and say so: an improvised
+  workaround delivers a weak check without anyone noticing.

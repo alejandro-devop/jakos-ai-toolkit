@@ -14,21 +14,41 @@ previous one**:
 
 ```
 bug-reporter  →  bug-detective  →  bug-hunter  →  bug-auditor
- records and      reproduces and     fixes,        tries to knock the fix
- prioritizes      finds the cause    doesn't close  down through another path
+ records, ranks   reproduces, finds  fixes and      tries to knock the fix
+ and sizes        the cause and      proves the     down through another path
+                  every site of it   neighbors
 ```
 
 Three separations hold up everything else:
 
 - **The detective doesn't fix**, not even an obvious line. If it fixes, nobody
   looks at that code with fresh eyes.
-- **The hunter doesn't close**, and leaves the fix uncommitted so it gets
-  audited exactly as it is. Nobody audits themselves.
+- **The hunter doesn't close**, and in a shared tree leaves the fix
+  uncommitted so it gets audited exactly as it is. Nobody audits themselves.
 - **The auditor doesn't touch code.** The moment it fixes what it found, it
   stops looking from the outside. What it finds, it returns.
 
+And three things exist because of what returned fixes had in common — two
+of every three had broken a path next door, most of the rest had covered one
+trigger and left the class alive:
+
+- **The hunter is judged by a list it knows.** The detective enumerates every
+  site of the defect and who consumes the code; the hunter proves each one,
+  plus a retry, old data and the project's own regression axes, before
+  calling it fixed.
+- **A return is capped.** The auditor lists everything in one return; the
+  hunter fixes only that; a second return stops the chain and goes to you.
+- **A trivial bug doesn't pay for four agents.** `size: trivial` goes
+  straight to the hunter and gets a one-probe audit.
+
+`/cazabugs:cazar` holds the coordination: one agent per link, in series, at
+most three bugs at once and only in separate worktrees. A single bug is never
+a multi-agent workflow; the saved workflow `/cazabugs:hunt-bugs` is for
+batches of three or more.
+
 What they pass around is not conversation context: it is a dossier in
-`docs/bugs/`, with four sections, that survives closing the session. Priority
+`docs/bugs/`, with a handoff block and four sections, that survives closing
+the session. Priority
 is decided with a single question — *can the person finish what they came to
 do?* — and not by technical severity, which over time turns everything urgent.
 
@@ -42,9 +62,9 @@ that doesn't exist yet.
 
 ```
 feature-analyst  →  feature-architect  →  feature-builder  →  feature-reviewer
- problem, limits     what exists already    one slice,          criteria, and what
- and criteria        and where new code     uncommitted         broke next door
-                     goes
+ problem, limits     what exists already    one slice, with     criteria, what broke
+ and criteria        and where new code     its own gate        next door; commits
+                     goes                                       what it accepts
 ```
 
 The same separations — whoever plans doesn't build, whoever builds doesn't
@@ -60,6 +80,15 @@ sense for features:
 - **Work happens in vertical slices**, each reviewed before the next. The
   analyst and the architect run once per feature; the builder and the reviewer
   loop once per slice.
+- **A return is capped and never open-ended.** The builder asks itself the
+  reviewer's four questions before delivering; the reviewer lists every
+  blocker in one round; a second return of the same slice stops the chain and
+  goes to you. A missing decision or a dead environment is its own verdict,
+  not a round of building.
+- **The coordination is written down.** `/forja:forja-run` says how many
+  agents run and in what order — one per link, extra review lenses only for
+  risky slices — and the saved workflow `/forja:build-feature` runs the slice
+  loop so the main session only receives the result.
 
 Acceptance criteria are written **before** building and nobody rewrites them
 afterwards: the reviewer reads them literally, not the version the builder
@@ -185,8 +214,13 @@ claude plugin install scout-team@jakos-ai-toolkit
 ```
 
 The `-init` skills don't stomp on what's already there: if they find a
-`PROTOCOL.md`, they offer to touch only the `ENVIRONMENT.md`. The dossiers,
-the queue and the board are yours and are never touched.
+current `PROTOCOL.md`, they offer to touch only the `ENVIRONMENT.md`. The
+dossiers, the queue and the board are yours and are never touched.
+
+From 0.3.0 the `cazabugs` and `forja` protocols carry a version mark. Re-run
+`/cazabugs-init` / `/forja-init` after updating: an untouched protocol is replaced, one with
+local changes is shown as a diff first, and old dossiers stay as they are.
+Until then the agents work by their own rules and say `protocol outdated`.
 
 ## Migrating projects that used the Spanish version (≤ 0.1.0)
 
@@ -216,12 +250,15 @@ file names and states to match.
 **A bug:**
 
 1. You tell Claude about it, or run `/bugs-github`.
-2. It goes to the `bug-reporter`, which records it and sets a priority.
-3. You tell it to go on, and the main session chains detective → hunter →
-   auditor. **You can stop between steps**: the state lives on disk.
+2. It goes to the `bug-reporter`, which records it, sets a priority and
+   sizes it.
+3. `/cazabugs:cazar BUG-NNN` chains detective → hunter → auditor, or just
+   hunter → auditor if the bug is trivial. **You can stop between steps**:
+   the state lives on disk.
 4. The auditor closes and leaves you a summary of what was wrong and how it
    got fixed.
-5. The commit is yours to make, with the bug already closed.
+5. The commit is yours to make, with the bug already closed — unless the
+   bug had a worktree of its own, where the hunter commits on its branch.
 
 **A feature:**
 
@@ -233,9 +270,10 @@ file names and states to match.
 3. If the feature introduces a new concept, the architect comes in and finds
    out what already exists. If it hangs off something that's already there, it
    gets skipped.
-4. Builder and reviewer loop per slice. Every loop leaves you something
-   usable.
-5. The commit is yours.
+4. Builder and reviewer loop per slice — `/forja:forja-run FEAT-NNN` chains
+   them. Every loop leaves you something usable, and the reviewer commits
+   each accepted slice on the work branch.
+5. Merging and pushing are yours.
 
 **A QA session:**
 

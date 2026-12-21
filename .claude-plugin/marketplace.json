@@ -8,13 +8,13 @@
   "plugins": [
     {
       "name": "cazabugs",
-      "description": "A chain of four agents for bugs: one records and prioritizes them by how blocking they are, another reproduces them and finds the root cause, another fixes them, and a fourth tries to knock the fix down through a different path before closing. Also carries the round trip with GitHub issues.",
+      "description": "A chain of four agents for bugs: one records and prioritizes them by how blocking they are, another reproduces them and finds the root cause, another fixes them and proves the fix along its neighboring paths, and a fourth tries to knock it down through a different path before closing. Trivial bugs take a two-agent lane, returns are capped at two, and a coordinator skill plus a saved workflow for batches say how many agents run. Also carries the round trip with GitHub issues.",
       "category": "workflow",
       "source": "./plugins/cazabugs"
     },
     {
       "name": "forja",
-      "description": "A chain of four agents for building features: one turns the request into testable criteria and slices, another finds out what already exists before inventing, another builds slice by slice, and a fourth reviews against the original criteria and hunts for what broke next door. The architect only runs when the feature introduces a new concept.",
+      "description": "A chain of four agents for building features: one turns the request into testable criteria and slices, another finds out what already exists before inventing, another builds slice by slice, and a fourth reviews against the original criteria and hunts for what broke next door. The architect only runs when the feature introduces a new concept. Includes the coordinator skill and a saved workflow that run the slice loop with at most two rounds.",
       "category": "workflow",
       "source": "./plugins/forja"
     },
